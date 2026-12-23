@@ -665,6 +665,7 @@ function validateState(s) {
       `${where}[${i}] must be {"who":"user"|"agent","text":"…","at":"ISO"}`));
   };
   for (const k of ["topic", "intent", "doc", "project", "created", "note"]) check(s, k, str, `${k} must be a string`);
+  check(s, "excalidraw", bool, "excalidraw must be true or false");
   if ("finished" in s) {
     need(isObj(s.finished), 'finished must be an object ({"doc","visual","at"})');
     texts(s.finished, ["doc", "visual", "at"], "finished");

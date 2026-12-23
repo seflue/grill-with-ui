@@ -100,6 +100,13 @@ finished. He requested that visualization stop auto-regenerating each turn.
 
 - **Who draws the file**: see [Subagent or inline](../SKILL.md#subagent-or-inline) for
   mode selection and execution. The user-facing toggle is described in [Use](../README.md#use).
+- **Excalidraw diagrams** (added 2026-12-17): optional, for the diagram kind only. The agent
+  reports an Excalidraw MCP server in `state.excalidraw`, because the page cannot see the
+  agent's tools; the checkbox is disabled without it. The official server returns no picture or
+  scene, and mcp_excalidraw's canvas lives on its own port, so neither reaches the page. `visual.html` therefore holds the elements itself
+  and renders them with Excalidraw's exporter, loaded from a CDN inside the file like Mermaid
+  in decision 1. See [Excalidraw](../SKILL.md#excalidraw) and the
+  [Excalidraw brief](../excalidraw-brief.md).
 - **Prototype context**: see the [visual brief](../visual-brief.md#the-file) for the
   fidelity rules for existing apps and new UI.
 - **Background draws**: the draw lifecycle and handling of queued requests are defined in

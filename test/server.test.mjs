@@ -661,6 +661,18 @@ test("patch: a new id with a title is appended with defaults; an unknown id with
   rejected(session, { questions: [{ status: "open" }] }, /id/);
 });
 
+test("patch: excalidraw is a boolean the agent can set and change", () => {
+  const { session } = newSession(tmp("grill-excalidraw-"));
+  const patch = (p) => spawnSync(process.execPath, [SERVER, "patch", "--session", session], { encoding: "utf8", env, input: JSON.stringify(p) });
+  const stored = () => JSON.parse(readFileSync(join(session, "state.json"), "utf8")).excalidraw;
+  assert.equal(patch({ excalidraw: true }).status, 0);
+  assert.equal(stored(), true);
+  assert.notEqual(patch({ excalidraw: "yes" }).status, 0);
+  assert.equal(stored(), true, "a rejected patch leaves the state alone");
+  assert.equal(patch({ excalidraw: false }).status, 0);
+  assert.equal(stored(), false);
+});
+
 test("patch: thread and visual.queued append; appended messages without at get the current time", () => {
   const m = (who, text, at = T0) => ({ who, text, at });
   const session = seeded({

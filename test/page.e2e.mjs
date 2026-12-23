@@ -222,6 +222,10 @@ try {
   await capture("subagent-default-tooltip.png");
   await page.locator("#subagent-info").blur();
 
+  const excalidraw = page.locator("#use-excalidraw");
+  check("Use Excalidraw is unchecked and disabled when the agent reports no Excalidraw", await excalidraw.isVisible() && await excalidraw.isDisabled() && !(await excalidraw.isChecked()) && (await page.locator("#excalidraw-info").getAttribute("data-tip")).includes("no Excalidraw MCP server"));
+  await capture("excalidraw-unavailable.png");
+
   // Discussion scroll, first on a panel that cannot scroll at all: nothing there is "at the
   // bottom", so long content arriving is read from its first line. The pros and cons table is
   // the sharp case, because it renders above the thread rather than after it.

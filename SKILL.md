@@ -114,7 +114,8 @@ GRILL_PATCH
 2. Patch round 1 in (`new` already wrote the skeleton): one to three independent questions,
    each with lettered options, a level, ratings, one recommendation, and a one-paragraph why
    (see Interview method), plus any `terms`, `axes` if the default four do not fit the topic,
-   and `"agent": { "status": "waiting" }`.
+   and `"agent": { "status": "waiting" }`. Include `"excalidraw": true` when you have an
+   Excalidraw MCP server, `false` when you do not (see [Excalidraw](#excalidraw)).
 3. Open a **persistent Monitor** (`persistent: true`) whose command is
    `node $SKILL/server.mjs serve --session <session> --open`, description `grill page: <topic>`.
    No Monitor tool in your harness (Codex, Gemini CLI, Cursor, Copilot, others)? Use
@@ -145,7 +146,8 @@ GRILL_PATCH
    through `patch`). Run `node $SKILL/server.mjs pending --session <session>`. Every line
    printed is a Send the user made while no agent was listening. Apply them all in one turn,
    in order, following "Handling a send", with one patch at the end whose `agent.handled`
-   is the last seq.
+   is the last seq. Include `excalidraw` in it as in Start step 2 (patch it alone when nothing
+   is pending): this session's tools may differ from the last one's.
 4. Continue with Start steps 3–5, but start `serve` **without** `--open`. `serve` retries the
    port it used last time, so a tab the user still has open simply resumes; if they closed it,
    the URL from step 5 brings it back.
@@ -319,6 +321,7 @@ keeps answering and sending while the subagent draws.
    > Context: **change to an existing app**, landing in `<route, page, or component>`;
    > match that page's real look and surroundings. | **New UI**, nothing to match. |
    > **Diagram of existing code** in `<modules>`. | **Diagram of a new system**.
+   > Excalidraw: **yes**, with the `<server>` MCP tools | **no**.
    > **First cut** from the questions in `state.json`.
    > — or —
    > **Redraw** of the existing `visual.html`. Change only what follows; keep everything
@@ -391,6 +394,25 @@ the `finish` action when a visual exists. A missing `subagent` means `true` (an 
   `drawing`, then publish the completed version and return to `waiting`; leave `handled`
   unchanged because the queued sends were already acknowledged.
 
+### Excalidraw
+
+The page has a **Use Excalidraw** checkbox beside Use subagent. It is checked by default when
+`state.excalidraw` is `true`, and greyed out otherwise. Only you can see your tools, so you set
+that field: `true` when your tool list, deferred tools included, has an Excalidraw MCP tool that
+draws (`create_view`, `batch_create_elements`, or similar). Patch it again if the server connects
+or drops out mid-grill.
+
+Every draw request carries the checkbox as `excalidraw`, next to `subagent`; a missing value
+means `false`. It chooses how a **diagram** is drawn, whoever draws it:
+
+- `excalidraw: true` → the drawer follows `$SKILL/excalidraw-brief.md`: first a library of
+  building blocks for this topic, then slide-sized diagrams, then a review pass. Put
+  **Excalidraw: yes** and the server's name in a subagent's brief; inline, follow it yourself.
+- `excalidraw: false` → the drawer follows the Diagram rules in `$SKILL/visual-brief.md`.
+
+A **prototype** is always HTML; give its brief **Excalidraw: no**. Queued draws use the newest
+queued request's value, recovered from `events.jsonl` like `subagent`.
+
 Feedback arrives as `visual-feedback` actions (see Handling a send); sending visual feedback
 explicitly requests a redraw. Answers and question discussions do not. On Finish the visual
 is reconciled with the decisions and copied next to the doc.
@@ -432,7 +454,7 @@ On a `finish` action, or when the user says finish in the terminal:
    whole, so give `doc` again, or fold it into the step 2 patch). Otherwise request one
    reconciling draw (or let the in-flight one land), return to listening, and when it lands
    copy the file and patch `finished` with `visual` then. The reconciling draw uses the
-   `finish` action's `subagent` under [Subagent or inline](#subagent-or-inline): if no draw
+   `finish` action's `subagent` and `excalidraw` (see [Visualize](#visualize)): if no draw
    is in flight and inline drawing is selected, draw before step 2 and export it in the same patch. An in-flight
    draw must land first; queue any further reconciliation under those same rules.
 4. Once there is no draw in flight and the exports are complete, stop the persistent
@@ -500,6 +522,7 @@ below. For the Your-call rule, see Interview method; when changing a rated quest
   "topic": "…", "intent": "why this grill exists, 1-2 sentences", "doc": "docs/x-design.md", "project": "/abs/path", "created": "ISO",
   "agent": { "status": "waiting|working", "since": "ISO", "handled": 3 },
   "note": "optional short sentence shown above the question list",
+  "excalidraw": true,                                           // you have an Excalidraw MCP server; absent means false
   "finished": { "doc": "docs/x-design.md", "visual": "docs/x-visual.html", "at": "ISO" },  // only after Finish
   "visual": {                                                   // only after a visualize action
     "kind": "prototype|diagram", "version": 3, "at": "ISO",
@@ -535,4 +558,5 @@ Send lines (`events.jsonl`, also printed by `serve`):
   { "q": "q17", "type": "defer" }, { "q": "q3", "type": "reopen" }, { "q": "q9", "type": "explore" },
   { "type": "visualize", "subagent": true }, { "type": "visual-feedback", "text": "…", "subagent": true },
   { "type": "finish", "subagent": true } ] }   // subagent: the page's Use subagent checkbox; absent means true
+// the last three also carry "excalidraw": true|false (Use Excalidraw) when state.excalidraw is true; absent means false
 ```

@@ -33,10 +33,10 @@ The questions are the source of truth; the visual is derived from them.
 ## The file
 
 `<session>/visual.html`, **one self-contained file**: inline CSS and JS, system fonts, no
-network requests, no external assets except the Mermaid option below. These are artifact
-requirements; see [Server commands](README.md#server-commands) for the sandbox's security
+network requests, no external assets except the Mermaid and Excalidraw options below. These are
+artifact requirements; see [Server commands](README.md#server-commands) for the sandbox's security
 guarantees. Before you finish, run `grep -n '://' <session>/visual.html`; the only
-allowed hit is the Mermaid script tag described below.
+allowed hit is the Mermaid script tag or the Excalidraw renderer import.
 
 Start the file with an HTML comment: the topic, the questions it reflects (id and one
 phrase each), which regions are assumed, and for a redraw what this version changed.
@@ -57,7 +57,11 @@ controls; the clicks, toggles, and states the design has; plausible fake data fo
 - **A new UI** with nothing to match: the fidelity of a good wireframe. Neutral palette,
   clear hierarchy, no decoration the design did not decide.
 
-**Diagram** (kind = diagram): inline SVG, or HTML boxes with an SVG arrow layer, with a
+**Diagram with Excalidraw** (kind = diagram, and the brief or the draw request says Excalidraw
+yes): read [excalidraw-brief.md](excalidraw-brief.md) and follow it in place of the next
+paragraph.
+
+**Diagram** (kind = diagram, otherwise): inline SVG, or HTML boxes with an SVG arrow layer, with a
 legend; architecture, data flow, sequence, or state, whichever fits the topic. Label the
 edges. Past roughly fifteen nodes hand layout stops working; then you may embed Mermaid from
 a CDN inside the file, with a one-line note in the file that it needs network.

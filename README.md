@@ -64,6 +64,10 @@ What the agent needs at run time:
   for startup, harness fallback, and turn-boundary requirements.
 - **Optionally a subagent tool**, for Visualize. See [Use](#use) for the drawing modes;
   without a subagent tool, the agent draws inline.
+- **Optionally an Excalidraw MCP server**, for Visualize to draw diagrams in Excalidraw.
+  [mcp_excalidraw](https://github.com/yctimlin/mcp_excalidraw) is the better fit: it returns
+  screenshots, so the agent can look at its drawing while reviewing it. The official
+  [excalidraw-mcp](https://github.com/excalidraw/excalidraw-mcp) works too, without that.
 
 ## Use
 
@@ -121,7 +125,16 @@ its own turn, which is faster, at the cost of the markup landing in its context 
 waiting until the draw is done. The choice is remembered per grill across reloads and
 is read when the request is sent, including for staged feedback. It applies to Visualize,
 Regenerate, feedback, and Finish reconciliation when a visual exists.
-The checkbox hides when the grill is finished. Finish reconciles and copies the final
+
+**Use Excalidraw**, next to it, is checked by default when the agent has an Excalidraw MCP
+server and greyed out when it does not. With it on, a diagram is drawn in three passes: the
+agent builds a small library of blocks for the topic, draws one or more 16:9 diagrams with text
+large enough for a PowerPoint slide, then reviews them for layout faults and generic filler.
+The blocks are listed under the diagrams. Viewing these diagrams needs network, because the
+file loads Excalidraw's renderer from `esm.sh`; prototypes stay HTML and are unaffected. The
+choice is remembered and sent like Use subagent.
+
+Both checkboxes hide when the grill is finished. Finish reconciles and copies the final
 visual next to the design doc as
 `docs/<topic>-visual.html`.
 
@@ -237,6 +250,7 @@ PLAYWRIGHT_PKG=/path/to/node_modules/@playwright/test/index.mjs node test/page.e
 PLAYWRIGHT_PKG=/path/to/node_modules/@playwright/test/index.mjs node test/manual-visual.e2e.mjs
 PLAYWRIGHT_PKG=/path/to/node_modules/@playwright/test/index.mjs node test/subagent-toggle.e2e.mjs
 PLAYWRIGHT_PKG=/path/to/node_modules/@playwright/test/index.mjs node test/listener.e2e.mjs
+PLAYWRIGHT_PKG=/path/to/node_modules/@playwright/test/index.mjs node test/excalidraw.e2e.mjs
 ```
 
 The page check needs Playwright with Chromium; point `PLAYWRIGHT_PKG` at an existing install
@@ -247,5 +261,6 @@ The manual-visual check covers explicit regeneration and sandbox isolation both 
 iframe and in a separate tab. The focused toggle check covers both drawing modes, the
 choice at Send time, and per-grill persistence. The listener check starts a `serve --detach`
 server and a real `wait`, and covers the page's "No agent is listening" status appearing,
-clearing, and returning. Set `GRILL_EVIDENCE_DIR` to save screenshots and send evidence
+clearing, and returning. The Excalidraw check covers the checkbox and renders the diagram
+template in the sandboxed iframe; it needs network. Set `GRILL_EVIDENCE_DIR` to save screenshots and send evidence
 from these browser checks.

@@ -65,10 +65,11 @@
   #theme-toggle[data-mode="system"] .i-system, #theme-toggle[data-mode="light"] .i-light, #theme-toggle[data-mode="dark"] .i-dark { display: block; }
   #visualize .spin { width: 9px; height: 9px; margin-right: 4px; }
   #visualize:disabled { background: var(--panel); border-color: var(--rule); color: var(--ink-3); }
-  #subagent-opt { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--ink-2); white-space: nowrap; }
-  #subagent-opt[hidden] { display: none; }
-  #subagent-opt input { margin: 0; accent-color: var(--accent); }
-  #subagent-opt label { cursor: pointer; }
+  #subagent-opt, #excalidraw-opt { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--ink-2); white-space: nowrap; }
+  #subagent-opt[hidden], #excalidraw-opt[hidden] { display: none; }
+  #subagent-opt input, #excalidraw-opt input { margin: 0; accent-color: var(--accent); }
+  #subagent-opt label, #excalidraw-opt label { cursor: pointer; }
+  #excalidraw-opt input:disabled, #excalidraw-opt input:disabled + label { color: var(--ink-3); cursor: not-allowed; }
   .info { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; border-radius: 50%; border: 1px solid var(--ink-3); color: var(--ink-3); font: italic 600 10px/1 var(--serif); cursor: help; }
   .info:hover, .info:focus { color: var(--ink); border-color: var(--ink); outline: none; }
   .info::after { content: attr(data-tip); display: none; position: absolute; top: calc(100% + 8px); right: -8px; width: 260px; padding: 8px 10px; background: var(--panel); border: 1px solid var(--rule); border-radius: 6px; box-shadow: 0 8px 24px rgba(0,0,0,.08); color: var(--ink-2); font: 12px/1.45 system-ui, sans-serif; font-style: normal; white-space: normal; text-align: left; z-index: 6; }
@@ -290,6 +291,7 @@
   <div id="terms"></div>
   <button id="visualize" type="button" hidden>Visualize</button>
   <span id="subagent-opt" hidden><input type="checkbox" id="use-subagent" checked><label for="use-subagent">Use subagent</label><span id="subagent-info" class="info" tabindex="0" role="img" aria-label="Using subagents frees up your main context for grilling. You can switch this off once you are done grilling to make the visualization build faster." data-tip="Using subagents frees up your main context for grilling. You can switch this off once you are done grilling to make the visualization build faster.">i</span></span>
+  <span id="excalidraw-opt" hidden><input type="checkbox" id="use-excalidraw" disabled><label for="use-excalidraw">Use Excalidraw</label><span id="excalidraw-info" class="info" tabindex="0" role="img">i</span></span>
   <span class="status"><span class="dot" id="agent-dot"></span><span id="agent-status">connecting…</span></span>
   <button id="theme-toggle" type="button" data-mode="system">
     <svg class="i-system" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.3" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.7a6.3 6.3 0 0 1 0 12.6z" fill="currentColor"/></svg>
@@ -356,7 +358,7 @@ let lastOk = Date.now(), gone = false, confirmFinish = false, intentOpen = false
 // listener counts as listening, so the page never warns on a guess.
 let listener = null;
 let local = fresh();
-function fresh() { return { staged: {}, pending: [], drafts: {}, view: "questions", vfeedback: [], subagent: true }; }
+function fresh() { return { staged: {}, pending: [], drafts: {}, view: "questions", vfeedback: [], subagent: true, excalidraw: true }; }
 function load() { local = fresh(); try { const v = localStorage.getItem(storeKey); if (v) local = Object.assign(fresh(), JSON.parse(v)); } catch {} }
 function save() { try { localStorage.setItem(storeKey, JSON.stringify(local)); } catch {} }
 
@@ -470,6 +472,13 @@ const isVisualizing = () => pendingOfType("visualize").length > 0 || (!!drawing(
 // which keeps the markup out of the interview's context) or draw it inline, which is faster once
 // the grilling is done.
 const useSubagent = () => local.subagent !== false;
+// Only the agent knows its tools, so it reports an Excalidraw MCP in state.json. The choice is
+// kept while the tool is away, and applies again when it returns.
+const hasExcalidraw = () => !!S && S.excalidraw === true;
+const useExcalidraw = () => hasExcalidraw() && local.excalidraw !== false;
+const drawOptions = () => ({ subagent: useSubagent(), ...(hasExcalidraw() ? { excalidraw: useExcalidraw() } : {}) });
+const EXCALIDRAW_NOTE = "Draws diagrams in Excalidraw, sized to read on a slide. Prototypes stay HTML.";
+const NO_EXCALIDRAW_NOTE = "The agent has no Excalidraw MCP server. Connect one, then resume the grill to use it.";
 const isFinishing = () => pendingOfType("finish").length > 0;
 const allSettled = () => qs().length > 0 && !qs().some(isOpen);
 // No agent is listening: sends are still accepted, but only queue until one resumes. Not shown
@@ -505,7 +514,7 @@ function buildActions() {
     if (s.answer) { const a = { q, type: "answer", kind: s.answer.kind }; if (s.answer.option) a.option = s.answer.option; if (s.answer.options) a.options = s.answer.options; if (s.answer.text) a.text = s.answer.text; out.push(a); }
     for (const t of s.thread || []) out.push({ q, type: "thread", text: t });
   }
-  for (const t of local.vfeedback) out.push({ type: "visual-feedback", text: t, subagent: useSubagent() });
+  for (const t of local.vfeedback) out.push({ type: "visual-feedback", text: t, ...drawOptions() });
   return out;
 }
 function sendState(needStaged = true) {
@@ -543,14 +552,14 @@ async function send() {
 async function finishNow() {
   if (sendState(false).disabled || isFinishing()) return;
   carryTyped();
-  const actions = buildActions().concat([visual() ? { type: "finish", subagent: useSubagent() } : { type: "finish" }]);
+  const actions = buildActions().concat([visual() ? { type: "finish", ...drawOptions() } : { type: "finish" }]);
   const j = await post(actions);
   if (j) { local.pending.push({ seq: j.seq, at: new Date().toISOString(), actions }); local.staged = {}; local.vfeedback = []; confirmFinish = false; commit(); }
 }
 // Visualize is not staged either: the first click (and Regenerate) is a generate request, like Explore deeper.
 async function visualize() {
   if (sendState(false).disabled || isVisualizing()) return;
-  const actions = [{ type: "visualize", subagent: useSubagent() }];
+  const actions = [{ type: "visualize", ...drawOptions() }];
   const j = await post(actions);
   if (j) { local.pending.push({ seq: j.seq, at: new Date().toISOString(), actions }); local.view = "visualize"; commit(); }
 }
@@ -623,6 +632,9 @@ function renderHeader() {
 function renderVisualizeButton() {
   const b = $("visualize"); const v = visual(); const lk = locked();
   $("subagent-opt").hidden = lk; $("use-subagent").checked = useSubagent();
+  $("excalidraw-opt").hidden = lk; $("use-excalidraw").checked = useExcalidraw(); $("use-excalidraw").disabled = !hasExcalidraw();
+  const note = hasExcalidraw() ? EXCALIDRAW_NOTE : NO_EXCALIDRAW_NOTE;
+  $("excalidraw-info").dataset.tip = note; $("excalidraw-info").setAttribute("aria-label", note);
   if (hasVisual()) { b.hidden = false; b.disabled = false; b.title = ""; b.textContent = activeView() === "visualize" ? "Questions" : `Visual · v${esc(v.version)}`; return; }
   if (lk) { b.hidden = true; return; }
   b.hidden = false;
@@ -840,6 +852,7 @@ function renderSend() {
 $("send").onclick = send;
 $("intent").onclick = () => { if ($("intent").classList.contains("show")) { intentOpen = !intentOpen; render(); } };
 $("use-subagent").onchange = (e) => { local.subagent = e.target.checked; commit(); };
+$("use-excalidraw").onchange = (e) => { local.excalidraw = e.target.checked; commit(); };
 $("visualize").onclick = () => { if (hasVisual()) { local.view = activeView() === "visualize" ? "questions" : "visualize"; commit(); } else visualize(); };
 $("terms-toggle").onclick = () => { $("levels").classList.remove("show"); $("terms").classList.toggle("show"); };
 $("levels-toggle").onclick = () => { $("terms").classList.remove("show"); $("levels").classList.toggle("show"); };

@@ -1,0 +1,52 @@
+<!doctype html>
+<!-- VISUAL: topic, questions reflected, assumed regions, what this version changed -->
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Diagram</title>
+<style>
+  body { margin: 0; padding: 24px; background: #f4f4f2; color: #1e1e1e; font: 15px/1.5 system-ui, sans-serif; }
+  figure { margin: 0 auto 24px; max-width: 1600px; }
+  .slide { background: #fff; aspect-ratio: 16 / 9; box-shadow: 0 1px 4px #0003; }
+  .slide svg { display: block; width: 100%; height: 100%; }
+  details { margin: 0 auto; max-width: 1600px; }
+  summary { cursor: pointer; }
+  .blocks { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 12px; }
+  .blocks figure { margin: 0; padding: 12px; background: #fff; }
+  .blocks svg { display: block; height: 80px; width: auto; }
+  .error { padding: 24px; color: #b42318; }
+</style>
+<main id="slides"></main>
+<details id="library" hidden><summary>Building blocks</summary><div class="blocks"></div></details>
+<script type="application/json" id="scene">
+{ "library": [], "diagrams": [] }
+</script>
+<!-- Needs network: Excalidraw's own renderer draws the scene above. -->
+<script type="module">
+  const SLIDE = { type: "rectangle", id: "__slide", x: 0, y: 0, width: 1600, height: 900, strokeColor: "transparent", backgroundColor: "transparent", roughness: 0 };
+  const CANVAS_ONLY = ["cameraUpdate", "delete", "restoreCheckpoint"]; // the MCP's viewport and edit commands, not shapes
+  const slides = document.getElementById("slides");
+  const fail = (where, text) => { const p = document.createElement("p"); p.className = "error"; p.textContent = text; where.append(p); };
+  async function main() {
+    const scene = JSON.parse(document.getElementById("scene").textContent);
+    const { convertToExcalidrawElements, exportToSvg } = await import("https://esm.sh/@excalidraw/excalidraw@0.18.0");
+    const draw = (elements, padding) => exportToSvg({
+      elements: convertToExcalidrawElements(elements.filter((e) => !CANVAS_ONLY.includes(e.type)), { regenerateIds: false }),
+      appState: { exportBackground: false }, files: null, exportPadding: padding,
+    });
+    const figure = async (parent, elements, padding, caption) => {
+      const f = document.createElement("figure"); parent.append(f);
+      try {
+        const svg = await draw(elements, padding);
+        const box = document.createElement("div"); if (!caption) box.className = "slide";
+        box.append(svg); f.append(box);
+        if (caption) { const c = document.createElement("figcaption"); c.textContent = caption; f.append(c); }
+      } catch (e) { fail(f, `This diagram could not be drawn: ${e.message}`); }
+    };
+    for (const d of scene.diagrams) await figure(slides, [SLIDE, ...d.elements], 0);
+    for (const b of scene.library) await figure(document.querySelector("#library .blocks"), b.elements, 8, `${b.name}: ${b.meaning}`);
+    document.getElementById("library").hidden = !scene.library.length;
+  }
+  main().catch((e) => fail(slides, `The diagram needs network access to load the Excalidraw renderer (${e.message}).`));
+</script>
+</html>
